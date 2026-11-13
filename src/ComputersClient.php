@@ -10,6 +10,7 @@ final class ComputersClient
 {
     private const GIB = 1073741824;
     private const BASE_URL = 'https://api.stackshift.cloud/api/v1';
+    public const AGENT_PROVIDERS = ['claude', 'codex', 'gemini', 'opencode', 'cursor', 'copilot', 'amp', 'qwen'];
 
     /** @var callable(string, string, array<int, string>, ?string): array{status: int, body: string} */
     private $transport;
@@ -28,6 +29,11 @@ final class ComputersClient
         }
         $this->transport = $transport ?? [self::class, 'curlTransport'];
         $this->streamer = $streamer ?? [$this, 'curlStream'];
+    }
+
+    public function ensureProject(): array
+    {
+        return $this->json('POST', '/computers/project');
     }
 
     public function templates(string $projectId): array
@@ -244,9 +250,54 @@ final class ComputersClient
         return $this->json('POST', '/computers/ssh/certificates', ['computer_id' => $computerId, 'public_key' => $publicKey]);
     }
 
+    /**
+     * Keys: prompt, provider, model, cwd, env, secret_binding_ids, attachments, forks (1..3), prompts (up to 3).
+     * Returns a conversation, or a fan-out when forks or prompts is set.
+     */
     public function promptAgent(string $computerId, array $input): array
     {
         return $this->json('POST', $this->path($computerId) . '/agent/prompt', $input);
+    }
+
+    public function attachAgentFile(string $computerId, string $localPath): string
+    {
+        $content = file_get_contents($localPath);
+        if ($content === false) {
+            throw new RuntimeException('cannot read ' . $localPath);
+        }
+        $remote = '/workspace/.stackshift/attachments/' . bin2hex(random_bytes(8)) . '/' . basename($localPath);
+        $this->writeFile($computerId, $remote, $content);
+        return $remote;
+    }
+
+    public function agentProviders(string $computerId, bool $refresh = false): array
+    {
+        return $this->json('GET', $this->path($computerId) . '/agent/providers' . $this->query(['refresh' => $refresh ? '1' : null]))['providers'];
+    }
+
+    public function agentResult(string $computerId, string $conversationId, bool $wait = false): array
+    {
+        return $this->json('GET', $this->path($computerId) . '/agent/conversations/' . rawurlencode($conversationId) . '/result' . $this->query(['wait' => $wait ? '1' : null]));
+    }
+
+    public function agentTurns(string $computerId, ?int $limit = null): array
+    {
+        return $this->json('GET', $this->path($computerId) . '/agent/turns' . $this->query(['limit' => $limit]))['turns'];
+    }
+
+    public function agentFanouts(string $computerId): array
+    {
+        return $this->json('GET', $this->path($computerId) . '/agent/fanouts')['fanouts'];
+    }
+
+    public function agentFanout(string $computerId, string $fanoutId): array
+    {
+        return $this->json('GET', $this->path($computerId) . '/agent/fanouts/' . rawurlencode($fanoutId));
+    }
+
+    public function keepAgentFork(string $computerId, string $fanoutId, string $forkComputerId): array
+    {
+        return $this->json('POST', $this->path($computerId) . '/agent/fanouts/' . rawurlencode($fanoutId) . '/keep', ['computer_id' => $forkComputerId]);
     }
 
     public function agentConversations(string $computerId): array

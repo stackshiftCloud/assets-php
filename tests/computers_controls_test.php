@@ -60,6 +60,9 @@ $transport = function (string $method, string $url, array $rawHeaders, ?string $
         return $failure(401, 'unauthorized', 'missing bearer token');
     }
     return match (true) {
+        str_ends_with($path, '/agent/providers') => $jsonReply(200, ['providers' => [['provider' => 'gemini', 'name' => 'Gemini CLI', 'installed' => true, 'signed_in' => false, 'login_command' => ['gemini'], 'model_keys' => ['gemini']]]]),
+        str_ends_with($path, '/agent/turns') => $jsonReply(200, ['turns' => [['id' => 't1', 'status' => 'running']]]),
+        str_ends_with($path, '/agent/fanouts') => $jsonReply(200, ['fanouts' => [['id' => 'f1', 'forks' => []]]]),
         str_ends_with($path, '/agent/conversations') => $jsonReply(200, ['conversations' => [['id' => 'conv1', 'provider' => 'claude', 'status' => 'idle']]]),
         str_ends_with($path, '/stdin'), str_ends_with($path, '/task'), $method === 'DELETE' => $jsonReply(204, null),
         default => $jsonReply(200, ['ok' => true]),
@@ -167,6 +170,9 @@ control([$last()['method'], $last()['path']] === ['DELETE', '/computers/' . C . 
 $client->sshCertificate(C, 'ssh-ed25519 AAAA');
 control([$last()['path'], $last()['body']] === ['/computers/ssh/certificates', ['computer_id' => C, 'public_key' => 'ssh-ed25519 AAAA']], 'ssh certificate');
 
+$client->ensureProject();
+control([$last()['method'], $last()['path']] === ['POST', '/computers/project'], 'ensure project');
+
 $client->promptAgent(C, ['prompt' => 'fix the tests', 'provider' => 'claude']);
 control([$last()['path'], $last()['body']] === ['/computers/' . C . '/agent/prompt', ['prompt' => 'fix the tests', 'provider' => 'claude']], 'prompt agent');
 $conversations = $client->agentConversations(C);
@@ -177,6 +183,24 @@ $events = [];
 $client->followAgentEvents(C, 'conv1', function (array $event) use (&$events) { $events[] = $event['seq']; return true; }, 0);
 control($events === [1], 'follow agent events stops on end');
 control($lastStream()['query'] === ['after_seq' => '0', 'follow' => '1'] && $lastStream()['headers']['last-event-id'] === '0', 'follow agent events request');
+control(in_array('qwen', ComputersClient::AGENT_PROVIDERS, true) && count(ComputersClient::AGENT_PROVIDERS) === 8, 'agent provider list');
+$client->promptAgent(C, ['prompts' => ['a', 'b'], 'provider' => 'codex', 'attachments' => ['/workspace/.stackshift/attachments/a/b.png']]);
+control($last()['body'] === ['prompts' => ['a', 'b'], 'provider' => 'codex', 'attachments' => ['/workspace/.stackshift/attachments/a/b.png']], 'prompt agent fan-out body');
+$providers = $client->agentProviders(C, true);
+control($providers[0]['provider'] === 'gemini' && $last()['path'] === '/computers/' . C . '/agent/providers' && $last()['query'] === ['refresh' => '1'], 'agent providers');
+$client->agentResult(C, 'conv1', true);
+control([$last()['method'], $last()['path'], $last()['query']] === ['GET', '/computers/' . C . '/agent/conversations/conv1/result', ['wait' => '1']], 'agent result');
+control($client->agentTurns(C, 20)[0]['id'] === 't1' && $last()['path'] === '/computers/' . C . '/agent/turns' && $last()['query'] === ['limit' => '20'], 'agent turns unwrap');
+control($client->agentFanouts(C)[0]['id'] === 'f1' && $last()['path'] === '/computers/' . C . '/agent/fanouts', 'agent fanouts unwrap');
+$client->agentFanout(C, 'f1');
+control($last()['path'] === '/computers/' . C . '/agent/fanouts/f1', 'agent fanout');
+$client->keepAgentFork(C, 'f1', 'fork1');
+control([$last()['method'], $last()['path'], $last()['body']] === ['POST', '/computers/' . C . '/agent/fanouts/f1/keep', ['computer_id' => 'fork1']], 'keep agent fork');
+$spec = tempnam(sys_get_temp_dir(), 'spec');
+file_put_contents($spec, 'hello');
+$remote = $client->attachAgentFile(C, $spec);
+control(preg_match('#^/workspace/\.stackshift/attachments/[0-9a-f]+/' . preg_quote(basename($spec), '#') . '$#', $remote) === 1 && $last()['method'] === 'PUT' && $last()['query']['path'] === $remote && $last()['payload'] === 'hello', 'attach agent file');
+unlink($spec);
 $client->steerAgent(C, 'conv1', 'use pnpm');
 control($last()['body'] === ['text' => 'use pnpm'], 'steer agent');
 $client->interruptAgent(C, 'conv1');

@@ -36,6 +36,8 @@ $cdp = $computers->cdpUrl($computer['id']);
 
 `cdpUrl` returns a WebSocket URL for Playwright and Puppeteer. Errors throw `StackShift\ComputersError` with `status`, `errorCode` and `retryable`. Mutations send an `Idempotency-Key`; pass one to choose it.
 
+`ensureProject()` returns the project computers go in (`id`, `name`, `created`), making one named "Computers" if the account has none; it needs a user token.
+
 Pick `vcpus` and `memory_gb` from the template's sizes (`templates()` lists them), for example 2 vCPU / 8 GB or 4 vCPU / 16 GB. `region` picks where it starts; `regions($projectId)` lists the regions open now.
 
 Tell people what an agent is doing. The dashboard shows the task and next step beside the screen, and `askOwner` carries the next step on its card.
@@ -158,6 +160,21 @@ $computers->steerAgent($id, $conversation['id'], 'Use pnpm, not npm');
 $computers->interruptAgent($id, $conversation['id']);
 $all = $computers->agentConversations($id);
 $page = $computers->agentEvents($id, $conversation['id'], ['after_seq' => 10]);
+```
+
+Providers are `ComputersClient::AGENT_PROVIDERS` (`claude`, `codex`, `gemini`, `opencode`, `cursor`, `copilot`, `amp`, `qwen`). Attach files, read the result, and try one task several ways:
+
+```php
+$providers = $computers->agentProviders($id);
+$spec = $computers->attachAgentFile($id, './spec.md');
+$conversation = $computers->promptAgent($id, ['prompt' => 'Fix the failing tests', 'provider' => 'claude', 'attachments' => [$spec]]);
+$result = $computers->agentResult($id, $conversation['id'], true);
+$turns = $computers->agentTurns($id, 20);
+
+$fanout = $computers->promptAgent($id, ['prompts' => ['Fix it with a retry', 'Fix it with a lock'], 'provider' => 'codex']);
+$done = $computers->agentFanout($id, $fanout['id']);
+$computers->keepAgentFork($id, $fanout['id'], $done['forks'][0]['computer_id']);
+$all = $computers->agentFanouts($id);
 ```
 
 `followAgentEvents` ends when the conversation ends. Fast file copies have raw calls (`startUpload`, `completeUpload`, `resumeUpload`, `startDownload` and `transfer`) plus `remove($id, $path, $recursive)` and `mkdir($id, $path, $parents)`; there is no high-level uploader in PHP.

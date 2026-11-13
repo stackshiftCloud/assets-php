@@ -37,7 +37,7 @@ $record = static function (string $method, string $url, array $rawHeaders) use (
 };
 $transport = static function (string $method, string $url, array $headers, ?string $body) use ($record): array {
     $record($method, $url, $headers);
-    return ['status' => 200, 'body' => '{"items":[],"conversations":[],"labels":[]}'];
+    return ['status' => 200, 'body' => '{"items":[],"conversations":[],"labels":[],"providers":[],"fanouts":[],"turns":[]}'];
 };
 $streamer = static function (string $method, string $url, array $headers, callable $onChunk, ?string $body = null) use ($record): int {
     $record($method, $url, $headers);
@@ -49,6 +49,7 @@ $base = 'https://api.stackshift.cloud/api/v1';
 $t = new TeamsClient('csk_guard', $base, $transport, $streamer);
 
 $calls = [
+    'ensureComputerProject' => fn () => $c->ensureProject(),
     'listComputerTemplates' => fn () => $c->templates(P),
     'listComputers' => fn () => $c->list(P),
     'createComputer' => fn () => $c->createRaw(['project_id' => P, 'name' => 'n', 'template' => 'coding', 'size' => $size]),
@@ -115,6 +116,12 @@ $calls = [
     'openComputerSession' => fn () => $c->openSession(C, 'live'),
     'streamComputerEvents' => fn () => $c->events(C, static fn () => true, null, false),
     'promptComputerAgent' => fn () => $c->promptAgent(C, ['prompt' => 'hi']),
+    'listComputerAgentProviders' => fn () => $c->agentProviders(C),
+    'getComputerAgentResult' => fn () => $c->agentResult(C, 'conv1'),
+    'listComputerAgentTurns' => fn () => $c->agentTurns(C),
+    'listComputerAgentFanouts' => fn () => $c->agentFanouts(C),
+    'getComputerAgentFanout' => fn () => $c->agentFanout(C, 'fan1'),
+    'keepComputerAgentFork' => fn () => $c->keepAgentFork(C, 'fan1', S),
     'listComputerAgentConversations' => fn () => $c->agentConversations(C),
     'streamComputerAgentEvents' => fn () => $c->agentEvents(C, 'conv1'),
     'steerComputerAgent' => fn () => $c->steerAgent(C, 'conv1', 'go'),
