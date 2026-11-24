@@ -105,7 +105,7 @@ final class ComputersMock
         }
 
         if ($method === 'GET' && $path === '/computers/templates') {
-            return $this->reply(200, [['slug' => 'agent-desktop', 'name' => 'Agent desktop', 'description' => 'd', 'version' => '1', 'desktop' => true, 'default_disk_bytes' => 21474836480, 'sizes' => []]]);
+            return $this->reply(200, [['slug' => 'agent-desktop', 'name' => 'Agent desktop', 'description' => 'd', 'version' => '1', 'desktop' => true, 'default_disk_bytes' => 21474836480, 'min_disk_bytes' => 21474836480, 'max_disk_bytes' => 549755813888, 'sizes' => []]]);
         }
         if ($path === '/computers' && $method === 'GET') {
             $items = array_values(array_filter($this->computers, static fn ($c) => $c['project_id'] === $query['project_id']));

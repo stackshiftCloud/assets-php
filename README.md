@@ -59,7 +59,7 @@ echo $system['os_name'], $system['kernel'], count($system['services']), count($s
 $windows = $computers->listWindows($id)['windows'];
 ```
 
-`'internet' => ['mode' => 'none']` blocks all outbound access (`open` and `allowlist` are the others). Approvals carry `next_step`, `notified_at` and `notified_channels`, and templates carry `os_name`.
+`'internet' => ['mode' => 'none']` blocks all outbound access (`open` and `allowlist` are the others). Approvals carry `next_step`, `notified_at` and `notified_channels`, and templates carry `os_name`, `min_disk_bytes` and `max_disk_bytes`.
 
 The paying account's spending limit, defaults for new computers and notification choices:
 
@@ -166,6 +166,7 @@ Providers are `ComputersClient::AGENT_PROVIDERS` (`claude`, `codex`, `gemini`, `
 
 ```php
 $providers = $computers->agentProviders($id);
+$models = $computers->agentModels($id, 'claude');
 $spec = $computers->attachAgentFile($id, './spec.md');
 $conversation = $computers->promptAgent($id, ['prompt' => 'Fix the failing tests', 'provider' => 'claude', 'attachments' => [$spec]]);
 $result = $computers->agentResult($id, $conversation['id'], true);

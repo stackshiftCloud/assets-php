@@ -117,6 +117,7 @@ $calls = [
     'streamComputerEvents' => fn () => $c->events(C, static fn () => true, null, false),
     'promptComputerAgent' => fn () => $c->promptAgent(C, ['prompt' => 'hi']),
     'listComputerAgentProviders' => fn () => $c->agentProviders(C),
+    'listComputerAgentModels' => fn () => $c->agentModels(C),
     'getComputerAgentResult' => fn () => $c->agentResult(C, 'conv1'),
     'listComputerAgentTurns' => fn () => $c->agentTurns(C),
     'listComputerAgentFanouts' => fn () => $c->agentFanouts(C),

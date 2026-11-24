@@ -275,6 +275,11 @@ final class ComputersClient
         return $this->json('GET', $this->path($computerId) . '/agent/providers' . $this->query(['refresh' => $refresh ? '1' : null]))['providers'];
     }
 
+    public function agentModels(string $computerId, ?string $provider = null, ?string $secretBindingId = null): array
+    {
+        return $this->json('GET', $this->path($computerId) . '/agent/models' . $this->query(['provider' => $provider, 'secret_binding_id' => $secretBindingId]));
+    }
+
     public function agentResult(string $computerId, string $conversationId, bool $wait = false): array
     {
         return $this->json('GET', $this->path($computerId) . '/agent/conversations/' . rawurlencode($conversationId) . '/result' . $this->query(['wait' => $wait ? '1' : null]));

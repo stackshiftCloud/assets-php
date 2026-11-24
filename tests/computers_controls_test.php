@@ -61,6 +61,7 @@ $transport = function (string $method, string $url, array $rawHeaders, ?string $
     }
     return match (true) {
         str_ends_with($path, '/agent/providers') => $jsonReply(200, ['providers' => [['provider' => 'gemini', 'name' => 'Gemini CLI', 'installed' => true, 'signed_in' => false, 'login_command' => ['gemini'], 'model_keys' => ['gemini']]]]),
+        str_ends_with($path, '/agent/models') => $jsonReply(200, ['models' => [['id' => 'gpt-5', 'name' => 'gpt-5']], 'source' => 'provider']),
         str_ends_with($path, '/agent/turns') => $jsonReply(200, ['turns' => [['id' => 't1', 'status' => 'running']]]),
         str_ends_with($path, '/agent/fanouts') => $jsonReply(200, ['fanouts' => [['id' => 'f1', 'forks' => []]]]),
         str_ends_with($path, '/agent/conversations') => $jsonReply(200, ['conversations' => [['id' => 'conv1', 'provider' => 'claude', 'status' => 'idle']]]),
@@ -188,6 +189,8 @@ $client->promptAgent(C, ['prompts' => ['a', 'b'], 'provider' => 'codex', 'attach
 control($last()['body'] === ['prompts' => ['a', 'b'], 'provider' => 'codex', 'attachments' => ['/workspace/.stackshift/attachments/a/b.png']], 'prompt agent fan-out body');
 $providers = $client->agentProviders(C, true);
 control($providers[0]['provider'] === 'gemini' && $last()['path'] === '/computers/' . C . '/agent/providers' && $last()['query'] === ['refresh' => '1'], 'agent providers');
+$models = $client->agentModels(C, 'codex', 'b1');
+control($models['source'] === 'provider' && [$last()['method'], $last()['path'], $last()['query']] === ['GET', '/computers/' . C . '/agent/models', ['provider' => 'codex', 'secret_binding_id' => 'b1']], 'agent models');
 $client->agentResult(C, 'conv1', true);
 control([$last()['method'], $last()['path'], $last()['query']] === ['GET', '/computers/' . C . '/agent/conversations/conv1/result', ['wait' => '1']], 'agent result');
 control($client->agentTurns(C, 20)[0]['id'] === 't1' && $last()['path'] === '/computers/' . C . '/agent/turns' && $last()['query'] === ['limit' => '20'], 'agent turns unwrap');
