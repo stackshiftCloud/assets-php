@@ -20,6 +20,27 @@ $funding = $assets->setAIFundingMode('assets', 'managed');
 
 Keep the account API key and checkout creation on your server.
 
+## Platform events
+
+Every StackShift event reaches your endpoint signed with `StackShift-Signature`. `Events::verify` checks the signature in constant time, refuses timestamps older than five minutes (the fourth argument changes that) and returns the parsed event. Failures throw `StackShift\EventSignatureError` with an `errorCode` of `missing_signature`, `invalid_signature`, `expired` or `invalid_body`:
+
+```php
+use StackShift\EventSignatureError;
+use StackShift\Events;
+
+try {
+    $event = Events::verify(
+        file_get_contents('php://input'),
+        $_SERVER['HTTP_STACKSHIFT_SIGNATURE'] ?? null,
+        getenv('STACKSHIFT_WEBHOOK_SECRET'),
+    );
+} catch (EventSignatureError $error) {
+    http_response_code(400);
+    exit($error->errorCode);
+}
+echo $event['type'], ' ', $event['subject']['id'];
+```
+
 ## Computers
 
 Cloud computers any agent can drive. Use a computers key as the API key.

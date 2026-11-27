@@ -9,7 +9,7 @@ use RuntimeException;
 final class AssetsClient
 {
     use AICredits;
-    use AssetsWorkflows;
+    use AssetsTransforms;
     use AssetsMedia;
     use AssetsPlatform;
     use Partner;
